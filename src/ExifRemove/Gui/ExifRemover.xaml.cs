@@ -39,9 +39,11 @@ public partial class ExifRemover
     /// </summary>
     /// <param name="sender">The sender.</param>
     /// <param name="e">The event args.</param>
-    private static void HandleExceptionThrown(object sender, ExceptionThrownEventArgs e)
+    private void HandleExceptionThrown(object sender, ExceptionThrownEventArgs e)
     {
-        MessageBox.Show(e.Message, "Exif remover", MessageBoxButton.OK, MessageBoxImage.Information);
+        // The event is raised on the worker thread of the cleaner.
+        this.Dispatcher.Invoke(
+            () => MessageBox.Show(e.Message, "Exif remover", MessageBoxButton.OK, MessageBoxImage.Error));
     }
 
     /// <summary>
@@ -56,7 +58,7 @@ public partial class ExifRemover
 
         this.cleaner.ExifCleanCompleted += this.HandleCleanCompleted!;
         this.cleaner.ExifCleanProgress += this.HandleCleanProcess!;
-        this.cleaner.ExceptionThrown += HandleExceptionThrown!;
+        this.cleaner.ExceptionThrown += this.HandleExceptionThrown!;
     }
 
     /// <summary>
@@ -68,7 +70,7 @@ public partial class ExifRemover
     {
         var openFileDialog = new OpenFileDialog
         {
-            Filter = "All images|*.jpg; *.jpeg; *.png; *.gif; *.bmp; *.tif; *.tiff|Jp(e)g images|*.jpg; *.jpeg|Png images|*.png|Gif images|*.gif|Bmp images|*.bmp|Tif(f) images|*.tif; *.tiff",
+            Filter = "All images|*.jpg;*.jpeg;*.png;*.gif;*.bmp;*.tif;*.tiff|Jp(e)g images|*.jpg;*.jpeg|Png images|*.png|Gif images|*.gif|Bmp images|*.bmp|Tif(f) images|*.tif;*.tiff",
             Multiselect = true
         };
 
@@ -102,13 +104,21 @@ public partial class ExifRemover
             throw new ArgumentNullException(nameof(fileNames));
         }
 
-        if (this.exifItems.Count > 0)
+        // A second selection adds to the list, the list is emptied by the clear list button only.
+        var knownFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var exifItem in this.exifItems)
         {
-            this.exifItems.Clear();
+            knownFiles.Add(exifItem.FullPath);
         }
 
         foreach (var file in fileNames)
         {
+            if (!knownFiles.Add(file))
+            {
+                continue;
+            }
+
             this.exifItems.Add(
                 new ExifItem(
                     Path.GetExtension(file),
@@ -127,16 +137,25 @@ public partial class ExifRemover
     /// <param name="e">The event args.</param>
     private void ButtonSelectFolder(object sender, RoutedEventArgs e)
     {
-        var openFileDialog = new OpenFileDialog();
+        var openFolderDialog = new OpenFolderDialog
+        {
+            Multiselect = false
+        };
 
-        var isDialogShown = openFileDialog.ShowDialog();
+        // The folder of the first selected image is the most likely starting point.
+        if (this.exifItems.Count > 0 && Directory.Exists(this.exifItems[0].FilePath))
+        {
+            openFolderDialog.InitialDirectory = this.exifItems[0].FilePath;
+        }
+
+        var isDialogShown = openFolderDialog.ShowDialog();
 
         if (isDialogShown == null || isDialogShown == false)
         {
             return;
         }
 
-        this.TextBoxOutput.Text = Path.GetDirectoryName(openFileDialog.FileName) ?? string.Empty;
+        this.TextBoxOutput.Text = openFolderDialog.FolderName;
         this.CheckCleanExifEnabled();
     }
 
@@ -196,7 +215,19 @@ public partial class ExifRemover
     {
         this.cleaner = new ExifCleaner(this.TextBoxOutput.Text, this.exifItems);
         this.InitializeHandlers();
+        this.SetGuiToStart();
         this.cleaner.Start();
+    }
+
+    /// <summary>
+    /// Disables the UI while the cleaner is running.
+    /// </summary>
+    private void SetGuiToStart()
+    {
+        this.BtnSelectImages.IsEnabled = false;
+        this.BtnSelectFolder.IsEnabled = false;
+        this.ButtonExifClean.IsEnabled = false;
+        this.BtnClearList.IsEnabled = false;
     }
 
     /// <summary>
@@ -206,7 +237,7 @@ public partial class ExifRemover
     /// <param name="e">The event args.</param>
     private void HandleCleanCompleted(object sender, ExifCleanCompletedEventArgs e)
     {
-        this.ButtonClearList(sender, new RoutedEventArgs());
+        this.exifItems.Clear();
         this.SetGuiToStop();
         MessageBox.Show(e.Message, "Exif remover", MessageBoxButton.OK, MessageBoxImage.Information);
     }
