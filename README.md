@@ -19,58 +19,53 @@ using ExifRemove.Events;
 using ExifRemove.Implementation;
 using ExifRemove.Interfaces;
 using ExifRemove.Models;
-using MessageBox = System.Windows.MessageBox;
 
-namespace ExifRemove.Example
+namespace ExifRemove.Example;
+
+public class ExifCleanerExample
 {
-    public class ExifCleanerExample
+    private readonly ObservableCollection<ExifItem> exifItems = [];
+
+    private IExifCleaner? cleaner;
+
+    public ExifCleanerExample()
     {
-        private readonly ObservableCollection<ExifItem> _exifItems =
-            new ObservableCollection<ExifItem>();
-        private IExifCleaner _cleaner;
+        // Extension, file name without extension, folder, full path.
+        this.exifItems.Add(
+            new ExifItem(".jpg", "Test", @"C:\Users\abc\Pictures", @"C:\Users\abc\Pictures\Test.jpg"));
+        this.SetHandlerAndStart(@"C:\Users\abc\Cleaned");
+    }
 
-        public ExifCleanerExample()
-        {
-            SetHandlerAndStart("C\\Users\\abc\\Test");
-        }
+    private void SetHandlerAndStart(string outputPath)
+    {
+        this.cleaner = new ExifCleaner(outputPath, this.exifItems);
+        this.cleaner.ExifCleanCompleted += this.HandleCleanCompleted;
+        this.cleaner.ExifCleanProgress += this.HandleCleanProgress;
+        this.cleaner.ExceptionThrown += this.HandleExceptionThrown;
+        this.cleaner.Start();
+    }
 
-        private void InitializeHandler()
-        {
-            _cleaner.ExifCleanCompleted += HandleCleanCompleted;
-            _cleaner.ExifCleanProgress += HandleCleanProcess;
-            _cleaner.ExceptionThrown += HandleExceptionThrown;
-        }
+    // The three events are raised on the worker thread of the cleaner,
+    // everything that touches the user interface has to be marshalled.
+    private void HandleCleanCompleted(object? sender, ExifCleanCompletedEventArgs e)
+    {
+        MessageBox.Show(e.Message, "Exif remover", MessageBoxButton.OK, MessageBoxImage.Information);
+    }
 
-        private void SetHandlerAndStart(string outPath)
-        {
-            _cleaner = new ExifCleaner(outPath, _exifItems);
-            InitializeHandler();
-            _cleaner.Start();
-        }
+    private void HandleCleanProgress(object? sender, ExifCleanProgressEventArgs e)
+    {
+        Console.WriteLine(e.Message);
+    }
 
-        private void HandleCleanCompleted(object sender, ExifCleanCompletedEventArgs e)
-        {
-            MessageBox.Show(e.Text, "Exif remover", MessageBoxButton.OK,
-                MessageBoxImage.Information);
-        }
-
-        private void HandleCleanProcess(object sender, ExifCleanProgressEventArgs e)
-        {
-            MessageBox.Show(e.Text, "Exif remover", MessageBoxButton.OK,
-                MessageBoxImage.Information);
-        }
-
-        private void HandleExceptionThrown(object sender, ExceptionThrownEventArgs e)
-        {
-            MessageBox.Show(e.Message, "Exif remover", MessageBoxButton.OK,
-                MessageBoxImage.Information);
-        }
+    private void HandleExceptionThrown(object? sender, ExceptionThrownEventArgs e)
+    {
+        MessageBox.Show(e.Message, "Exif remover", MessageBoxButton.OK, MessageBoxImage.Error);
     }
 }
 ```
 
 ## Screenshot from the executable
-![Screenshot from the executable](https://github.com/SeppPenner/ExifCleaner/blob/master/Screenshot_2.JPG "Screenshot from the executable")
+![Screenshot from the executable](https://github.com/SeppPenner/ExifCleaner/blob/master/Screenshot.PNG "Screenshot from the executable")
 
 Change history
 --------------
