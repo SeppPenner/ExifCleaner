@@ -158,9 +158,11 @@ Do not silently "clean up" these, they are existing behaviour:
 - **`Setup/ExifRemove-Setup.iss` is UTF-8 with BOM.** Inno Setup 6 reads a script as UTF-8 only when
   the BOM is there, otherwise it uses the system code page and `Hämmer Electronics` becomes
   `HÃ¤mmer Electronics` in the installer. Keep the BOM, keep CRLF.
-- **The Inno Setup compile prints one warning.** `PrivilegesRequired=admin` collides with
-  `{userappdata}` of the quick launch icon. That icon is limited to Windows 7 and older with
-  `OnlyBelowVersion: 0,6.1`, so it is never created. Left as it is.
+- **The Inno Setup compile is warning free, keep it that way.** The quick launch icon of the script
+  template is gone. It wrote into `{userappdata}` while `PrivilegesRequired` defaults to `admin`,
+  which Inno Setup 6 warns about, and `OnlyBelowVersion: 0,6.1` limited it to Windows Vista and
+  older, so it was never created on a machine that can run this application. Anything new that
+  writes into a per user area brings that warning back.
 - **`src/ExifRemove.sln.DotSettings`** is tracked and holds nothing but a ReSharper user dictionary.
   Leave it alone.
 - **`.gitattributes` sets `* text=auto`**, every rule of the Visual Studio template below it is
