@@ -152,9 +152,9 @@ Do not silently "clean up" these, they are existing behaviour:
   against `IExifCleaner` and `ExifItem` when either of them changes.
 - **AppVeyor badge without CI in the repository.** `README.md` links an AppVeyor build that is
   configured outside of this repository. There is no `.github` folder and no pipeline file here.
-- **The installer is tracked although `.gitignore` excludes `*.exe`.** `Setup/ExifRemove-Setup.exe`
-  is in the repository and is committed with `git add -f`. It grows the repository by the size of a
-  self contained build with every release.
+- **The installer is not tracked, it hangs on the release.** `Setup/ExifRemove-Setup.exe` was in the
+  repository up to and including 1.0.8, committed with `git add -f` against the `*.exe` rule, and it
+  grew the repository by the size of a self contained build with every release. Do not add it back.
 - **`Setup/ExifRemove-Setup.iss` is UTF-8 with BOM.** Inno Setup 6 reads a script as UTF-8 only when
   the BOM is there, otherwise it uses the system code page and `Hämmer Electronics` becomes
   `HÃ¤mmer Electronics` in the installer. Keep the BOM, keep CRLF.
@@ -183,8 +183,10 @@ Do not silently "clean up" these, they are existing behaviour:
    `Setup/build-setup-files.bat` (deletes `bin` and `obj` below `src`, publishes self contained for
    `win-x64` into `src/ExifRemove/bin/publish`, deletes the `*.pdb`), then compile
    `Setup/ExifRemove-Setup.iss` with `ISCC.exe`.
-7. `git add -f Setup/ExifRemove-Setup.exe`, commit.
-8. Push the commits and the tag.
+7. Push the commits and the tag.
+8. Attach `Setup/ExifRemove-Setup.exe` to the GitHub release of that tag. **Never commit the
+   installer.** `Setup/` is the `OutputDir` of the Inno Setup script, so the file lands there during
+   the build and `.gitignore` covers it afterwards.
 
 The version in the `Changelog.md` has four parts (`1.0.8.0`), the tag has three (`1.0.8`). GitVersion
 turns the tag into the assembly version, so a build before the tag produces something like
@@ -193,6 +195,22 @@ turns the tag into the assembly version, so a build before the tag produces some
 In this environment `NoDefaultCurrentDirectoryInExePath` is set, so the batch file is started as
 `call .\build-setup-files.bat` from inside the `Setup` folder, its `cd ..\src` is relative to the
 starting directory.
+
+For step 8 there is no `gh` on this machine. The GitHub API does the job, with the token that
+`git push` already uses, so nothing has to be stored anywhere:
+
+```bash
+c=$(printf "protocol=https\nhost=github.com\n\n" | git credential fill)
+tok=$(printf "%s" "$c" | grep '^password=' | cut -d= -f2-)
+id=$(curl -s -X POST -H "Authorization: Bearer $tok" \
+  https://api.github.com/repos/SeppPenner/ExifCleaner/releases \
+  -d '{"tag_name":"1.0.9","name":"1.0.9"}' | grep -m1 '"id"' | tr -dc 0-9)
+curl -s -X POST -H "Authorization: Bearer $tok" -H "Content-Type: application/octet-stream" \
+  --data-binary @Setup/ExifRemove-Setup.exe \
+  "https://uploads.github.com/repos/SeppPenner/ExifCleaner/releases/$id/assets?name=ExifRemove-Setup.exe"
+```
+
+Never print that token, and never write it into a file.
 
 ## Git
 
