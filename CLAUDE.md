@@ -65,7 +65,7 @@ dotnet build src/ExifRemove.sln -c Release
 dotnet test src/ExifRemove.sln -c Release
 ```
 
-- Single target framework `net10.0-windows` in both projects, no multi-targeting.
+- Single target framework `net11.0-windows` in both projects, no multi-targeting.
   `RuntimeIdentifiers` is `win-x64`, the application is Windows only by nature (WPF).
 - All build properties live directly in the two `.csproj` files and are duplicated there. There is
   **no** `Directory.Build.props` in this repository.
